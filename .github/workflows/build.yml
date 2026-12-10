@@ -13,36 +13,54 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Python
+      - name: Set up Python 3.10
         uses: actions/setup-python@v5
         with:
           python-version: '3.10'
 
-      - name: Install system dependencies
+      - name: Install Linux dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential git zip unzip openjdk-17-jdk autoconf libtool pkg-config zlib1g-dev libncurses5-dev libncursesw5-dev libtinfo6 cmake libffi-dev libssl-dev wget
+          sudo apt-get install -y \
+            build-essential git zip unzip wget curl \
+            openjdk-17-jdk autoconf libtool pkg-config \
+            zlib1g-dev libncurses5-dev libncursesw5-dev \
+            libtinfo6 cmake libffi-dev libssl-dev
 
-      - name: Pre-install Android SDK Build-Tools 34.0.0 (Fixes 38.0.0rc1 error)
+      - name: Install Android SDK, NDK r25b & Build-Tools 34.0.0
         run: |
-          SDK_DIR="/home/runner/.buildozer/android/platform/android-sdk"
+          SDK_DIR="$HOME/.buildozer/android/platform/android-sdk"
+          NDK_DIR="$HOME/.buildozer/android/platform/android-ndk-r25b"
           mkdir -p "$SDK_DIR/cmdline-tools"
+
           wget -q https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -O cmdtools.zip
           unzip -q cmdtools.zip -d "$SDK_DIR/cmdline-tools"
           mv "$SDK_DIR/cmdline-tools/cmdline-tools" "$SDK_DIR/cmdline-tools/latest"
           rm cmdtools.zip
-          yes | "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_DIR" --licenses
-          "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_DIR" "platform-tools" "platforms;android-33" "build-tools;34.0.0"
 
-      - name: Install Buildozer and Cython
+          yes | "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_DIR" --licenses > /dev/null
+          "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_DIR" \
+            "platform-tools" \
+            "platforms;android-33" \
+            "build-tools;34.0.0"
+
+          # Expose aidl globally so Buildozer never fails searching for it
+          sudo ln -sf "$SDK_DIR/build-tools/34.0.0/aidl" /usr/local/bin/aidl
+
+          # Pre-install NDK r25b cleanly
+          wget -q https://dl.google.com/android/repository/android-ndk-r25b-linux.zip -O ndk.zip
+          unzip -q ndk.zip -d "$HOME/.buildozer/android/platform/"
+          rm ndk.zip
+
+      - name: Install Buildozer & Cython
         run: |
-          pip install --upgrade pip
+          pip install --upgrade pip setuptools wheel
           pip install buildozer==1.5.0 cython==0.29.36
 
-      - name: Build APK with Buildozer
-        run: buildozer android debug
+      - name: Build Debug APK
+        run: buildozer -v android debug
 
-      - name: Upload APK artifact
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: Pocket-Envelope-Tracker-APK
