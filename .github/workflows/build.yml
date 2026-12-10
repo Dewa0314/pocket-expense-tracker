@@ -18,19 +18,25 @@ jobs:
         with:
           python-version: '3.10'
 
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
       - name: Install Linux dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y \
             build-essential git zip unzip wget curl \
-            openjdk-17-jdk autoconf libtool pkg-config \
+            autoconf libtool pkg-config \
             zlib1g-dev libncurses5-dev libncursesw5-dev \
             libtinfo6 cmake libffi-dev libssl-dev
 
       - name: Install Android SDK, NDK r25b & Build-Tools 34.0.0
         run: |
+          java -version
           SDK_DIR="$HOME/.buildozer/android/platform/android-sdk"
-          NDK_DIR="$HOME/.buildozer/android/platform/android-ndk-r25b"
           mkdir -p "$SDK_DIR/cmdline-tools"
 
           wget -q https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -O cmdtools.zip
@@ -38,16 +44,14 @@ jobs:
           mv "$SDK_DIR/cmdline-tools/cmdline-tools" "$SDK_DIR/cmdline-tools/latest"
           rm cmdtools.zip
 
-          yes | "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_DIR" --licenses > /dev/null
+          yes | "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_DIR" --licenses > /dev/null || true
           "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_DIR" \
             "platform-tools" \
             "platforms;android-33" \
             "build-tools;34.0.0"
 
-          # Expose aidl globally so Buildozer never fails searching for it
           sudo ln -sf "$SDK_DIR/build-tools/34.0.0/aidl" /usr/local/bin/aidl
 
-          # Pre-install NDK r25b cleanly
           wget -q https://dl.google.com/android/repository/android-ndk-r25b-linux.zip -O ndk.zip
           unzip -q ndk.zip -d "$HOME/.buildozer/android/platform/"
           rm ndk.zip
@@ -60,7 +64,7 @@ jobs:
       - name: Build Debug APK
         run: buildozer -v android debug
 
-      - name: Upload APK
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: Pocket-Envelope-Tracker-APK
